@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 
-from wellora.api.deps import OptionalDate, UserIdQuery
+from wellora.api.deps import CurrentUser, OptionalDate
 from wellora.repositories import profiles as profile_repo
 from wellora.schemas.profile import HealthReportRequest, HealthScoreRequest
 from wellora.services import activity as activity_service
@@ -28,22 +28,22 @@ def generate_report(data: HealthReportRequest):
 
 
 @router.post("/calculate_health_score")
-def calculate_health_score(data: HealthScoreRequest):
-    return {"status": "success", **scoring.health_score(data.user_id, data.age, data.weight, data.height)}
+def calculate_health_score(data: HealthScoreRequest, user_id: CurrentUser):
+    return {"status": "success", **scoring.health_score(user_id, data.age, data.weight, data.height)}
 
 
 @router.get("/recovery/score")
-def recovery_score(user_id: UserIdQuery, date: OptionalDate = None):
+def recovery_score(user_id: CurrentUser, date: OptionalDate = None):
     return scoring.recovery_score(user_id, date.isoformat() if date else None)
 
 
 @router.get("/reports/weekly")
-def weekly_report(user_id: UserIdQuery, end_date: OptionalDate = None):
+def weekly_report(user_id: CurrentUser, end_date: OptionalDate = None):
     return report_service.weekly_report(user_id, end_date)
 
 
 @router.get("/dashboard")
-def dashboard(user_id: UserIdQuery, date: OptionalDate = None):
+def dashboard(user_id: CurrentUser, date: OptionalDate = None):
     """Everything the home screen needs in a single round trip (``date`` = the user's local day)."""
     profile = profile_repo.get(user_id) or {}
     day = date.isoformat() if date else None

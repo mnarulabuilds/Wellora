@@ -26,6 +26,10 @@ class ConflictError(WelloraError):
     status_code = status.HTTP_409_CONFLICT
 
 
+class UnauthorizedError(WelloraError):
+    status_code = status.HTTP_401_UNAUTHORIZED
+
+
 def _error(status_code: int, message: str, detail: list[str] | None = None) -> JSONResponse:
     body: dict = {"status": "error", "message": message}
     if detail:

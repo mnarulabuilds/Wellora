@@ -20,7 +20,7 @@ class FoodCreate(BaseModel):
 
 
 class FoodLogCreate(BaseModel):
-    user_id: UserId
+    user_id: UserId | None = None
     food_id: int = Field(..., ge=1)
     servings: float = Field(default=1.0, gt=0, le=20)
     meal_slot: MealSlot = MealSlot.snack

@@ -10,7 +10,7 @@ from wellora.schemas.common import HHMM, HabitCategory, NonEmptyStr, UserId
 
 
 class SleepLogCreate(BaseModel):
-    user_id: UserId = "default_user"
+    user_id: UserId | None = None
     date: Date | None = None
     hours: float = Field(..., ge=0.5, le=24.0)
     quality: int = Field(..., ge=1, le=5)
@@ -27,7 +27,7 @@ class SleepLogCreate(BaseModel):
 
 
 class HabitCreate(BaseModel):
-    user_id: UserId = "default_user"
+    user_id: UserId | None = None
     title: NonEmptyStr = Field(..., min_length=2, max_length=100)
     category: HabitCategory = HabitCategory.mindfulness
     icon: str = Field(default="checkmark-circle", max_length=50)
@@ -35,12 +35,12 @@ class HabitCreate(BaseModel):
 
 class HabitToggle(BaseModel):
     habit_id: int
-    user_id: UserId = "default_user"
+    user_id: UserId | None = None
     date: Date | None = None
 
 
 class WeightLogCreate(BaseModel):
-    user_id: UserId = "default_user"
+    user_id: UserId | None = None
     weight: float = Field(..., ge=20.0, le=400.0)
     date: Date | None = None
     notes: str = Field(default="", max_length=300)

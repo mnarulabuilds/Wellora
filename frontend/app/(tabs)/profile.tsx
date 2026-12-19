@@ -9,7 +9,8 @@ import { ChipSelector } from '@/components/ChipSelector';
 import { useToast } from '@/components/Toast';
 import { ACTIVITY_LEVELS, DIETARY_OPTIONS, GENDERS, HEALTH_GOALS, theme } from '@/constants/theme';
 import { fetchProfileFromBackend, syncProfileToBackend } from '@/lib/api';
-import { getUnitSystem, getUserId, loadProfile, saveProfileLocal } from '@/lib/storage';
+import { ensureSession } from '@/lib/auth';
+import { getUnitSystem, loadProfile, saveProfileLocal } from '@/lib/storage';
 import { UnitSystem, UserProfile } from '@/lib/types';
 
 export default function ProfileScreen() {
@@ -40,7 +41,7 @@ export default function ProfileScreen() {
   useEffect(() => {
     const initProfile = async () => {
       try {
-        const currentUserId = await getUserId();
+        const currentUserId = await ensureSession();
         setUserId(currentUserId);
         const units = await getUnitSystem();
         setUnitSystemState(units);
@@ -120,7 +121,7 @@ export default function ProfileScreen() {
 
     setLoading(true);
     try {
-      const activeUserId = userId || (await getUserId());
+      const activeUserId = userId || (await ensureSession());
       const updatedProfile: UserProfile = {
         userId: activeUserId,
         name: trimmedName,

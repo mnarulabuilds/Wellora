@@ -23,13 +23,14 @@ def test_validation_limits(client, user_id):
     assert log(client, user_id, "dance", "x", 1).status_code == 422
 
 
-def test_update_and_delete_are_scoped_to_owner(client, user_id):
+def test_update_and_delete_are_scoped_to_owner(client, user_id, other_auth):
     log_id = log(client, user_id, "meal", "Toast", 200).json()["log"]["id"]
-    res = client.put(f"/activity_logs/{log_id}", params={"user_id": user_id}, json={"value": 250})
+    res = client.put(f"/activity_logs/{log_id}", json={"value": 250})
     assert res.json()["log"]["value"] == 250
-    assert client.delete(f"/activity_logs/{log_id}", params={"user_id": "intruder"}).status_code == 404
-    assert client.delete(f"/activity_logs/{log_id}", params={"user_id": user_id}).status_code == 200
-    assert client.delete(f"/activity_logs/{log_id}", params={"user_id": user_id}).status_code == 404
+    other_client, _ = other_auth
+    assert other_client.delete(f"/activity_logs/{log_id}").status_code == 404
+    assert client.delete(f"/activity_logs/{log_id}").status_code == 200
+    assert client.delete(f"/activity_logs/{log_id}").status_code == 404
 
 
 def test_list_filter_and_weekly_and_streak(client, user_id):

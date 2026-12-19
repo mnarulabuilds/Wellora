@@ -3,6 +3,7 @@ from fastapi import APIRouter
 from wellora.api.routes import (
     activities,
     assistant,
+    auth,
     medications,
     nutrition,
     reports,
@@ -15,6 +16,7 @@ from wellora.api.routes import (
 api_router = APIRouter()
 for router in (
     system.router,
+    auth.router,
     users.router,
     activities.router,
     tracking.sleep_router,

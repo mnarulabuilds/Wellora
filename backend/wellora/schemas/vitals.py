@@ -17,7 +17,7 @@ BOUNDS: dict[VitalType, tuple[float, float]] = {
 
 
 class VitalCreate(BaseModel):
-    user_id: UserId
+    user_id: UserId | None = None
     vital_type: VitalType
     value: float = Field(..., description="Systolic for blood pressure")
     value_secondary: float | None = Field(default=None, description="Diastolic for blood pressure")

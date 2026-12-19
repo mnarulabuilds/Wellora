@@ -9,6 +9,7 @@ import {
   queueOfflineAction,
   removeOfflineAction,
   saveProfileLocal,
+  setAuthSession,
   setOnboardingComplete,
 } from '../storage';
 
@@ -17,10 +18,10 @@ beforeEach(async () => {
 });
 
 describe('storage', () => {
-  it('generates and persists a stable user id', async () => {
-    const first = await getUserId();
-    expect(first).toMatch(/^[0-9a-f-]{36}$/);
-    expect(await getUserId()).toBe(first);
+  it('returns the authenticated user id after a session is stored', async () => {
+    await expect(getUserId()).rejects.toThrow(/ensureSession/);
+    await setAuthSession('11111111-1111-4111-8111-111111111111', 'token');
+    expect(await getUserId()).toBe('11111111-1111-4111-8111-111111111111');
   });
 
   it('saves and loads a profile with defaults', async () => {

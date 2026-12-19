@@ -1,11 +1,10 @@
 """Shared fixtures: every test gets its own throwaway SQLite database."""
 
-import uuid
-
 import pytest
 from fastapi.testclient import TestClient
 
 from wellora.core.config import settings
+from wellora.core.rate_limit import reset_rate_limits
 from wellora.db.seed import init_db
 from wellora.main import app
 
@@ -14,19 +13,46 @@ from wellora.main import app
 def isolated_db(tmp_path, monkeypatch):
     monkeypatch.setattr(settings, "db_path", tmp_path / "test.db")
     monkeypatch.setattr(settings, "seed_demo_data", False)
+    reset_rate_limits()
     init_db()
     yield settings.db_path
+    reset_rate_limits()
 
 
 @pytest.fixture
-def client():
+def raw_client():
     with TestClient(app) as test_client:
         yield test_client
 
 
 @pytest.fixture
-def user_id() -> str:
-    return f"user_{uuid.uuid4().hex[:8]}"
+def auth(raw_client):
+    res = raw_client.post("/auth/bootstrap")
+    assert res.status_code == 200
+    payload = res.json()
+    raw_client.headers["Authorization"] = f"Bearer {payload['token']}"
+    return payload
+
+
+@pytest.fixture
+def client(raw_client, auth):
+    return raw_client
+
+
+@pytest.fixture
+def user_id(auth) -> str:
+    return auth["user_id"]
+
+
+@pytest.fixture
+def other_auth(raw_client):
+    """A second device. Uses a fresh client so the primary fixture headers stay intact."""
+    with TestClient(app) as other:
+        res = other.post("/auth/bootstrap")
+        assert res.status_code == 200
+        payload = res.json()
+        other.headers["Authorization"] = f"Bearer {payload['token']}"
+        yield other, payload
 
 
 @pytest.fixture

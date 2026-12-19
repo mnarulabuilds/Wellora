@@ -9,7 +9,8 @@ import { ChipSelector } from '@/components/ChipSelector';
 import { useToast } from '@/components/Toast';
 import { ACTIVITY_LEVELS, DIETARY_OPTIONS, GENDERS, HEALTH_GOALS, theme } from '@/constants/theme';
 import { syncProfileToBackend } from '@/lib/api';
-import { getUserId, saveProfileLocal, setOnboardingComplete } from '@/lib/storage';
+import { ensureSession } from '@/lib/auth';
+import { saveProfileLocal, setOnboardingComplete } from '@/lib/storage';
 
 export default function OnboardingScreen() {
   const router = useRouter();
@@ -80,7 +81,7 @@ export default function OnboardingScreen() {
 
     setLoading(true);
     try {
-      const userId = await getUserId();
+      const userId = await ensureSession();
       const profile = {
         userId,
         name: name.trim(),

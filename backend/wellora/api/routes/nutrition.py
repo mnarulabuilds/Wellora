@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Query
 
-from wellora.api.deps import OptionalDate, UserIdQuery
+from wellora.api.deps import CurrentUser, OptionalDate
 from wellora.core.errors import NotFoundError
 from wellora.repositories import foods as food_repo
 from wellora.schemas.nutrition import FoodCreate, FoodLogCreate
@@ -33,15 +33,15 @@ def get_food(food_id: int):
 
 
 @foods_router.post("")
-def create_food(payload: FoodCreate):
+def create_food(payload: FoodCreate, user_id: CurrentUser):
     food = nutrition_service.add_custom_food(payload.model_dump())
     return {"status": "success", "message": f"Added {food['name']} to the food library", "food": food}
 
 
 @nutrition_router.post("/log")
-def log_food(payload: FoodLogCreate):
+def log_food(payload: FoodLogCreate, user_id: CurrentUser):
     result = nutrition_service.log_food(
-        payload.user_id, payload.food_id, payload.servings, payload.meal_slot.value, payload.timestamp
+        user_id, payload.food_id, payload.servings, payload.meal_slot.value, payload.timestamp
     )
     log = result["log"]
     return {
@@ -52,5 +52,5 @@ def log_food(payload: FoodLogCreate):
 
 
 @nutrition_router.get("/daily")
-def daily_nutrition(user_id: UserIdQuery, date: OptionalDate = None):
+def daily_nutrition(user_id: CurrentUser, date: OptionalDate = None):
     return nutrition_service.daily_nutrition(user_id, date)

@@ -11,7 +11,8 @@ import { useToast } from '@/components/Toast';
 import { theme } from '@/constants/theme';
 import { WeeklyReportCard } from '@/components/WeeklyReportCard';
 import { fetchWeeklyReport, generateReport } from '@/lib/api';
-import { getUserId, isProfileComplete, loadProfile } from '@/lib/storage';
+import { ensureSession } from '@/lib/auth';
+import { isProfileComplete, loadProfile } from '@/lib/storage';
 import { HealthReport, WeeklyReport } from '@/lib/types';
 
 export default function AnalyticsScreen() {
@@ -35,7 +36,7 @@ export default function AnalyticsScreen() {
 
         const profile = await loadProfile();
 
-        fetchWeeklyReport(await getUserId())
+        fetchWeeklyReport(await ensureSession())
           .then(setWeekly)
           .catch(() => setWeekly(null));
 

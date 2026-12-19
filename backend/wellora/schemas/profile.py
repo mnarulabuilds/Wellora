@@ -20,7 +20,7 @@ class HealthReportRequest(BodyMetrics):
 
 
 class UserProfile(BodyMetrics):
-    user_id: UserId
+    user_id: UserId | None = None
     name: NonEmptyStr = Field(..., max_length=100)
     target_calories: float = Field(default=2000, ge=500, le=10000)
     target_steps: int = Field(default=10000, ge=500, le=100000)
@@ -29,7 +29,7 @@ class UserProfile(BodyMetrics):
 
 
 class HealthScoreRequest(BaseModel):
-    user_id: UserId = "default_user"
+    user_id: UserId | None = None
     age: int | None = Field(default=None, ge=10, le=120)
     weight: float | None = Field(default=None, ge=20, le=400)
     height: float | None = Field(default=None, ge=50, le=280)

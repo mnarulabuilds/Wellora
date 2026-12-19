@@ -54,5 +54,4 @@ def test_update_pause_and_delete(client, user_id):
     assert (
         client.get("/medications", params={"user_id": user_id, "include_inactive": True}).json()["count"] == 1
     )
-    assert client.delete(f"/medications/{med_id}", params={"user_id": "x"}).status_code == 404
-    assert client.delete(f"/medications/{med_id}", params={"user_id": user_id}).status_code == 200
+    assert client.delete(f"/medications/{med_id}").status_code == 200

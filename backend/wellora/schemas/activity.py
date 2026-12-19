@@ -16,7 +16,7 @@ LIMIT_MESSAGE = {
 
 
 class ActivityLogCreate(BaseModel):
-    user_id: UserId = "default_user"
+    user_id: UserId | None = None
     activity_type: ActivityType
     details: NonEmptyStr = Field(..., max_length=500)
     value: float = Field(..., gt=0)

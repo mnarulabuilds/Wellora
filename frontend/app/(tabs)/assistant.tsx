@@ -18,7 +18,8 @@ import { useFocusEffect } from 'expo-router';
 import { useToast } from '@/components/Toast';
 import { SUGGESTED_PROMPTS, theme } from '@/constants/theme';
 import { analyzeQuery } from '@/lib/api';
-import { clearChatHistory, getChatHistory, getUserId, saveChatHistory } from '@/lib/storage';
+import { ensureSession } from '@/lib/auth';
+import { clearChatHistory, getChatHistory, saveChatHistory } from '@/lib/storage';
 import { confirmAction } from '@/lib/confirm';
 import { ChatMessage } from '@/lib/types';
 
@@ -31,7 +32,7 @@ const welcomeMessage = (): ChatMessage => ({
 
 export default function AssistantScreen() {
   const { showToast } = useToast();
-  const [userId, setUserId] = useState('default_user');
+  const [userId, setUserId] = useState('');
   const [input, setInput] = useState('');
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [loading, setLoading] = useState(false);
@@ -40,7 +41,7 @@ export default function AssistantScreen() {
   useFocusEffect(
     useCallback(() => {
       const initChat = async () => {
-        const id = await getUserId();
+        const id = await ensureSession();
         setUserId(id);
         const history = await getChatHistory(id);
         if (history && history.length > 0) {

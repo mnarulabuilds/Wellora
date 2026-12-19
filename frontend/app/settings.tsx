@@ -1,15 +1,23 @@
 import React, { useEffect, useState } from 'react';
-import { Linking, Platform, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 
 import { useToast } from '@/components/Toast';
 import { theme } from '@/constants/theme';
-import { API_BASE_URL, checkApiHealth, deleteRemoteData, drainOfflineQueue, exportUrl, parseApiError } from '@/lib/api';
+import {
+  API_BASE_URL,
+  checkApiHealth,
+  deleteRemoteData,
+  downloadExport,
+  drainOfflineQueue,
+  parseApiError,
+} from '@/lib/api';
 import { confirmAction } from '@/lib/confirm';
 import { remindersSupported } from '@/lib/notifications';
-import { clearLocalData, getOfflineQueue, getUnitSystem, getUserId, setUnitSystem } from '@/lib/storage';
+import { ensureSession } from '@/lib/auth';
+import { clearLocalData, getOfflineQueue, getUnitSystem, setUnitSystem } from '@/lib/storage';
 import { UnitSystem } from '@/lib/types';
 
 export default function SettingsScreen() {
@@ -65,16 +73,22 @@ export default function SettingsScreen() {
   };
 
   const handleExportData = async (format: 'json' | 'csv') => {
-    const url = exportUrl(await getUserId(), format);
     try {
+      await ensureSession();
+      const blob = await downloadExport(format);
       if (Platform.OS === 'web') {
-        window.open(url, '_blank');
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = format === 'csv' ? 'wellora-export.zip' : 'wellora-export.json';
+        link.click();
+        URL.revokeObjectURL(url);
       } else {
-        await Linking.openURL(url);
+        showToast('Export is available from the web app, where the file can be saved.', 'info');
       }
       showToast(`Preparing your ${format.toUpperCase()} export…`, 'success');
-    } catch {
-      showToast('Could not open the export link.', 'error');
+    } catch (err) {
+      showToast(`Could not export data: ${parseApiError(err)}`, 'error');
     }
   };
 
@@ -88,7 +102,7 @@ export default function SettingsScreen() {
     });
     if (!ok) return;
     try {
-      await deleteRemoteData(await getUserId());
+      await deleteRemoteData(await ensureSession());
     } catch (err) {
       showToast(`Server data not deleted: ${parseApiError(err)}`, 'error');
       return;

@@ -2,7 +2,7 @@ import { useCallback, useRef, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 
 import { parseApiError } from '@/lib/api';
-import { getUserId } from '@/lib/storage';
+import { ensureSession } from '@/lib/auth';
 
 interface State<T> {
   data: T | null;
@@ -24,7 +24,7 @@ export function useFocusData<T>(loader: (userId: string) => Promise<T>) {
   const run = useCallback(async (mode: 'initial' | 'refresh' | 'silent') => {
     setState((s) => ({ ...s, loading: mode === 'initial' && !s.data, refreshing: mode === 'refresh' }));
     try {
-      const userId = userIdRef.current ?? (await getUserId());
+      const userId = userIdRef.current ?? (await ensureSession());
       userIdRef.current = userId;
       const data = await loaderRef.current(userId);
       setState({ data, loading: false, refreshing: false, error: null });

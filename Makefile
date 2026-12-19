@@ -6,7 +6,7 @@ help: ## Show available commands
 
 up: ## Build and start the whole stack (web :8080, API :8000)
 	$(COMPOSE) up --build -d
-	@echo "\n  Wellora is running:  web → http://localhost:$${WEB_PORT:-8080}   API docs → http://localhost:$${API_PORT:-8000}/docs\n"
+	@echo "\n  Wellora is running:  web → http://localhost:$${WEB_PORT:-8080}   API → http://localhost:$${WEB_PORT:-8080}/api\n"
 
 down: ## Stop everything (data is kept)
 	$(COMPOSE) down

@@ -15,7 +15,7 @@ def _normalise_times(times: list[str]) -> list[str]:
 
 
 class MedicationCreate(BaseModel):
-    user_id: UserId
+    user_id: UserId | None = None
     name: NonEmptyStr = Field(..., max_length=100)
     dosage: str = Field(default="", max_length=60, examples=["500 mg", "1 tablet"])
     times: list[HHMM] = Field(..., min_length=1, max_length=8)
@@ -38,6 +38,6 @@ class MedicationUpdate(BaseModel):
 
 
 class DoseToggle(BaseModel):
-    user_id: UserId
+    user_id: UserId | None = None
     scheduled_time: HHMM
     date: Date | None = None

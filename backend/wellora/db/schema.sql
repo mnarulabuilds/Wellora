@@ -1,5 +1,11 @@
 -- Wellora SQLite schema. Every statement is idempotent so it can run on each startup.
 
+CREATE TABLE IF NOT EXISTS device_tokens (
+    user_id TEXT PRIMARY KEY,
+    token_hash TEXT NOT NULL UNIQUE,
+    created_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS profiles (
     user_id TEXT PRIMARY KEY,
     name TEXT NOT NULL DEFAULT '',

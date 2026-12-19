@@ -1,0 +1,16 @@
+# Production-like overlay: API stays on the internal network and is reached only through nginx /api.
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up --build
+name: wellora
+
+services:
+  backend:
+    ports: !override []
+    environment:
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080}
+      WELLORA_ENABLE_DOCS: "false"
+      WELLORA_COOKIE_SECURE: ${WELLORA_COOKIE_SECURE:-true}
+
+  web:
+    depends_on:
+      backend:
+        condition: service_healthy

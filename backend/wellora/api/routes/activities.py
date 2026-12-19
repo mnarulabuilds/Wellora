@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Query
 
-from wellora.api.deps import OptionalDate, UserIdQuery
+from wellora.api.deps import CurrentUser, OptionalDate
 from wellora.core.errors import NotFoundError
 from wellora.repositories import activities as activity_repo
 from wellora.schemas.activity import ActivityLogCreate, ActivityLogUpdate
@@ -11,9 +11,9 @@ router = APIRouter(tags=["Activities"])
 
 
 @router.post("/log_activity")
-def log_activity(log: ActivityLogCreate):
+def log_activity(log: ActivityLogCreate, user_id: CurrentUser):
     saved = activity_repo.insert(
-        user_id=log.user_id,
+        user_id=user_id,
         activity_type=log.activity_type.value,
         details=log.details,
         value=log.value,
@@ -25,7 +25,7 @@ def log_activity(log: ActivityLogCreate):
 
 
 @router.put("/activity_logs/{log_id}")
-def update_log(log_id: int, updates: ActivityLogUpdate, user_id: UserIdQuery):
+def update_log(log_id: int, updates: ActivityLogUpdate, user_id: CurrentUser):
     updated = activity_repo.update(log_id, user_id, updates.model_dump(exclude_none=True, mode="json"))
     if not updated:
         raise NotFoundError("Activity log not found.")
@@ -33,7 +33,7 @@ def update_log(log_id: int, updates: ActivityLogUpdate, user_id: UserIdQuery):
 
 
 @router.delete("/activity_logs/{log_id}")
-def delete_log(log_id: int, user_id: UserIdQuery):
+def delete_log(log_id: int, user_id: CurrentUser):
     if not activity_repo.delete(log_id, user_id):
         raise NotFoundError("Activity log not found.")
     return {"status": "success", "message": "Activity deleted"}
@@ -41,7 +41,7 @@ def delete_log(log_id: int, user_id: UserIdQuery):
 
 @router.get("/activity_logs")
 def list_logs(
-    user_id: UserIdQuery,
+    user_id: CurrentUser,
     from_date: str | None = None,
     to_date: str | None = None,
     activity_type: ActivityType | None = None,
@@ -55,15 +55,15 @@ def list_logs(
 
 
 @router.get("/daily_summary")
-def daily_summary(user_id: UserIdQuery, date: OptionalDate = None):
+def daily_summary(user_id: CurrentUser, date: OptionalDate = None):
     return activity_service.daily_summary(user_id, date)
 
 
 @router.get("/activity_history")
-def activity_history(user_id: UserIdQuery):
+def activity_history(user_id: CurrentUser):
     return activity_service.weekly_history(user_id)
 
 
 @router.get("/streaks")
-def streaks(user_id: UserIdQuery):
+def streaks(user_id: CurrentUser):
     return activity_service.streak(user_id)

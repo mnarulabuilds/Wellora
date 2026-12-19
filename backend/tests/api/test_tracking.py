@@ -49,9 +49,10 @@ def test_habits_defaults_toggle_create_archive(client, user_id):
     assert client.get("/habits", params={"user_id": user_id}).json()["count"] == 6
 
 
-def test_cannot_toggle_someone_elses_habit(client, user_id):
-    other_habit = client.get("/habits", params={"user_id": "someone_else"}).json()["habits"][0]["id"]
-    res = client.post("/habits/toggle", json={"user_id": user_id, "habit_id": other_habit})
+def test_cannot_toggle_someone_elses_habit(client, other_auth):
+    other_client, _ = other_auth
+    other_habit = other_client.get("/habits").json()["habits"][0]["id"]
+    res = client.post("/habits/toggle", json={"habit_id": other_habit})
     assert res.status_code == 404
 
 

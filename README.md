@@ -15,6 +15,19 @@ Wellora helps you look after your everyday health in one place: track meals and 
 
 ---
 
+## Security decisions
+
+See [SECURITY.md](SECURITY.md). In short:
+
+- Each install bootstraps a device account. The API stores a hash of the token and ignores client-supplied `user_id` for access control.
+- Browser clients can use the httpOnly session cookie; native clients send `Authorization: Bearer`.
+- CORS defaults to the web origin. Production-like Compose does not publish API port 8000.
+- Docs are off unless `WELLORA_ENABLE_DOCS=true`. Rate limits cover auth, coach queries, export, and delete.
+
+Local development path: start the stack, let the app call `POST /auth/bootstrap`, or bootstrap manually and send the returned token as a Bearer header. Direct API access on `:8000` is for local Expo only.
+
+---
+
 ## Quick start (one command)
 
 Requirements: Docker Desktop (or Docker Engine + Compose v2).
@@ -26,9 +39,18 @@ docker compose up --build        # or: make up
 | Service | URL |
 | --- | --- |
 | Web app | http://localhost:8080 |
-| API + interactive docs | http://localhost:8000/docs |
+| API via nginx | http://localhost:8080/api/health |
+| Direct API (local only) | http://localhost:8000 |
+
+Interactive docs are available at http://localhost:8000/docs when `WELLORA_ENABLE_DOCS=true` (the local Compose default).
 
 Data is stored in the `wellora-data` Docker volume, so it survives restarts.
+
+Production-like deploy (API internal only):
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up --build
+```
 
 Useful commands (run `make` to list them all):
 
@@ -41,7 +63,7 @@ make down     # stop (keeps data)
 make reset    # stop and delete all data
 ```
 
-Configuration lives in `.env` (copy `.env.example`). The most important setting is **`TZ`** (defaults to `Asia/Kolkata`) — it decides when a new day starts and when a dose becomes "overdue". Ports can be changed with `WEB_PORT` / `API_PORT`.
+Configuration lives in `.env` (copy `.env.example`). The most important setting is **`TZ`** (defaults to `Asia/Kolkata`) — it decides when a new day starts and when a dose becomes "overdue". Ports can be changed with `WEB_PORT` / `API_PORT`. Never commit `frontend/.env`.
 
 > On a phone: the same Expo app runs natively (`cd frontend && npx expo start`, with `EXPO_PUBLIC_API_BASE_URL` pointing at your machine's IP). Medication push reminders need the native app; the web build shows due doses on the Home screen.
 
@@ -56,20 +78,21 @@ Configuration lives in `.env` (copy `.env.example`). The most important setting 
 │ hooks/        useFocusData, useDebounced   │ nginx  │ repositories/   SQL per aggregate          │
 │ lib/api/      typed client per domain      │        │ schemas/        Pydantic validation        │
 │ lib/          storage, format, offline,    │        │ db/             schema.sql, seed, conn     │
-│               notifications, confirm       │        │ core/           config, errors, dates      │
+│               notifications, confirm, auth │        │ core/           config, errors, dates      │
 └────────────────────────────────────────────┘        └──────────────── SQLite (WAL) ─────────────┘
 ```
 
 **Backend** (`backend/wellora/`) is layered so each piece is testable on its own:
 
-- `api/routes/*` only parse/validate requests and shape responses; errors are raised as domain exceptions (`NotFoundError`, `ConflictError`) and rendered uniformly as `{"status": "error", "message": …, "detail"?: […]}`.
+- `api/routes/*` only parse/validate requests and shape responses; errors are raised as domain exceptions (`NotFoundError`, `ConflictError`, `UnauthorizedError`) and rendered uniformly as `{"status": "error", "message": …, "detail"?: […]}`.
 - `services/*` hold the logic — BMR/TDEE/macros (`health.py`), streaks & summaries (`activity.py`), recovery & health scores (`scoring.py`), nutrition, medication schedules/adherence, vitals classification, weekly reports, export and the coach. Most functions are pure and unit‑tested directly.
-- `repositories/*` are the only place SQL lives; every query is parameterised and scoped by `user_id`.
+- `repositories/*` are the only place SQL lives; every query is parameterised and scoped by the authenticated `user_id`.
 - `db/schema.sql` is idempotent and applied on startup; `get_connection()` commits/rolls back/closes automatically.
 
 **Frontend** (`frontend/`) is an Expo Router app (iOS, Android, web):
 
-- `lib/api/` — one module per domain over a shared axios client; network failures are queued offline, validation errors are surfaced (never queued).
+- `lib/auth.ts` bootstraps a device session and stores the token.
+- `lib/api/` — one module per domain over a shared axios client that attaches `Authorization: Bearer`; network failures are queued offline, validation errors are surfaced (never queued).
 - `components/ui/` — `Screen`, `Card`, `Button`, `Field`, `Sheet`, `Segmented`, `ProgressBar`, `EmptyState`, `StatusPill` give every screen consistent spacing, loading/empty/error states and accessibility labels.
 - `components/dashboard/` — the Home screen is composed from small, tested components instead of one 1,100‑line file.
 - All writes are stamped with the device's local date/time so "today" always matches the user's day.
@@ -78,6 +101,7 @@ Configuration lives in `.env` (copy `.env.example`). The most important setting 
 
 | Domain | Endpoints |
 | --- | --- |
+| Auth | `POST /auth/bootstrap`, `GET /auth/me` |
 | Profile & data | `POST/GET /users/profile`, `GET /users/stats`, `GET /users/export?format=json\|csv`, `DELETE /users/data` |
 | Activities | `POST /log_activity`, `GET/PUT/DELETE /activity_logs`, `GET /daily_summary`, `/activity_history`, `/streaks` |
 | Nutrition | `GET /foods/search`, `/foods/popular`, `POST /foods`, `POST /nutrition/log`, `GET /nutrition/daily` |
@@ -87,7 +111,15 @@ Configuration lives in `.env` (copy `.env.example`). The most important setting 
 | Reports | `GET /dashboard`, `GET /reports/weekly`, `GET /recovery/score`, `POST /generate_report`, `POST /calculate_health_score` |
 | Coach | `POST /analyze_query` |
 
-Full, interactive schema: http://localhost:8000/docs.
+---
+
+## SQLite backup notes
+
+The database is a single-writer SQLite file. For a consistent backup:
+
+1. Prefer a short maintenance window, or use `sqlite3 wellora.db ".backup wellora-backup.db"`.
+2. If you copy files directly, include `wellora.db`, `wellora.db-wal`, and `wellora.db-shm`.
+3. Store backups off the app host. Restoring replaces both health records and device tokens.
 
 ---
 
@@ -97,7 +129,7 @@ Full, interactive schema: http://localhost:8000/docs.
 | --- | --- | --- |
 | Lint / format | `ruff check`, `ruff format` | ESLint (`eslint-config-expo`), Prettier |
 | Types | Pydantic v2 models | TypeScript strict |
-| Tests | pytest — 98 unit + API tests, ~94% coverage, each test on its own temp DB | Jest + Testing Library — 58 tests for formatting, API contract, offline sync, storage and components |
+| Tests | pytest on an isolated temp DB; API tests bootstrap a device token | Jest + Testing Library for formatting, API contract, offline sync, storage, auth bootstrap and components |
 
 Run everything in Docker with `make test`, or natively:
 
@@ -106,12 +138,13 @@ cd backend  && pip install -r requirements-dev.txt && ruff check . && pytest --c
 cd frontend && npm ci && npm run lint && npm run typecheck && npm test
 ```
 
-CI (`.github/workflows/ci.yml`) runs both suites, then builds the Docker images and smoke‑tests the running stack.
+CI (`.github/workflows/ci.yml`) runs both suites on `main`, `master`, and pull requests, then builds the Docker images and smoke‑tests the running stack.
 
 ---
 
 ## Notes & limitations
 
 - Wellora is a wellness tool, **not a medical device**. Vital ranges are general adult guidelines; the app tells users to consult a clinician about abnormal readings.
-- Users are identified by an anonymous per‑device id (no login yet). Before exposing the API publicly, add authentication and restrict `CORS_ORIGINS`.
+- Device tokens are a scoped personal-deployment control, not a full multi-user identity provider (no password reset, no account recovery if the device storage is wiped).
+- Existing installs that previously used a client-generated `user_id` will bootstrap a new server identity. Historical rows keyed by the old id are not automatically rebound.
 - SQLite is ideal for a personal/self‑hosted deployment; the repository layer keeps a move to Postgres contained.

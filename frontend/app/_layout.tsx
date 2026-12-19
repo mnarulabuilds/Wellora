@@ -9,6 +9,7 @@ import 'react-native-reanimated';
 
 import { ToastProvider } from '@/components/Toast';
 import { theme } from '@/constants/theme';
+import { ensureSession } from '@/lib/auth';
 import { isOnboardingComplete } from '@/lib/storage';
 
 export { ErrorBoundary } from 'expo-router';
@@ -57,10 +58,13 @@ function RootLayoutNav() {
   const [checked, setChecked] = useState(false);
 
   useEffect(() => {
-    isOnboardingComplete().then((complete) => {
-      if (!complete && segments[0] !== 'onboarding') router.replace('/onboarding');
-      setChecked(true);
-    });
+    ensureSession()
+      .catch(() => undefined)
+      .then(() => isOnboardingComplete())
+      .then((complete) => {
+        if (!complete && segments[0] !== 'onboarding') router.replace('/onboarding');
+        setChecked(true);
+      });
   }, [segments, router]);
 
   if (!checked) return null;

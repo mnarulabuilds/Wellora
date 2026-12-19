@@ -28,7 +28,8 @@ import {
 } from '@/lib/api';
 import { confirmAction } from '@/lib/confirm';
 import { formatActivityValue } from '@/lib/format';
-import { getOfflineQueue, getUserId, loadProfile } from '@/lib/storage';
+import { ensureSession } from '@/lib/auth';
+import { getOfflineQueue, loadProfile } from '@/lib/storage';
 import { ActivityLogEntry, ActivityType, Dashboard, Habit, ScheduledDose } from '@/lib/types';
 
 export default function HomeScreen() {
@@ -49,7 +50,7 @@ export default function HomeScreen() {
     async (mode: 'initial' | 'refresh' | 'silent' = 'initial') => {
       if (mode === 'refresh') setRefreshing(true);
       try {
-        const id = await getUserId();
+        const id = await ensureSession();
         setUserId(id);
         const profile = await loadProfile();
         setName(profile.name || 'there');

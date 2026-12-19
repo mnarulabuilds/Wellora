@@ -72,8 +72,13 @@ export async function fetchWeeklyReport(userId: string): Promise<WeeklyReport> {
   return res.data;
 }
 
-export function exportUrl(userId: string, format: 'json' | 'csv'): string {
-  return `${API_BASE_URL}/users/export?${q({ user_id: userId, format })}`;
+export function exportUrl(format: 'json' | 'csv'): string {
+  return `${API_BASE_URL}/users/export?${q({ format })}`;
+}
+
+export async function downloadExport(format: 'json' | 'csv'): Promise<Blob> {
+  const res = await apiClient.get(`/users/export?${q({ format })}`, { responseType: 'blob' });
+  return res.data as Blob;
 }
 
 export async function deleteRemoteData(userId: string): Promise<void> {

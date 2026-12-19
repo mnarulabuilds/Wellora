@@ -3,6 +3,7 @@ import { ChatMessage, OfflineAction, UnitSystem, UserProfile } from './types';
 
 const KEYS = {
   userId: 'wellora_user_id',
+  authToken: 'wellora_auth_token',
   userName: 'userName',
   userAge: 'userAge',
   userWeight: 'userWeight',
@@ -22,30 +23,40 @@ const KEYS = {
 };
 
 export function generateUUID(): string {
-  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
-    const r = (Math.random() * 16) | 0;
-    const v = c === 'x' ? r : (r & 0x3) | 0x8;
-    return v.toString(16);
-  });
+  const webCrypto = globalThis.crypto;
+  if (webCrypto && typeof webCrypto.randomUUID === 'function') {
+    return webCrypto.randomUUID();
+  }
+  if (webCrypto && typeof webCrypto.getRandomValues === 'function') {
+    const bytes = new Uint8Array(16);
+    webCrypto.getRandomValues(bytes);
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+  }
+  throw new Error('A Web Crypto API is required to create local identifiers');
+}
+
+export async function getAuthToken(): Promise<string | null> {
+  try {
+    return await AsyncStorage.getItem(KEYS.authToken);
+  } catch {
+    return null;
+  }
+}
+
+export async function setAuthSession(userId: string, token: string): Promise<void> {
+  await AsyncStorage.multiSet([
+    [KEYS.userId, userId],
+    [KEYS.authToken, token],
+  ]);
 }
 
 export async function getUserId(): Promise<string> {
-  try {
-    let userId = await AsyncStorage.getItem(KEYS.userId);
-    if (!userId) {
-      // Check legacy key if any
-      const legacyId = await AsyncStorage.getItem('userId');
-      if (legacyId) {
-        userId = legacyId;
-      } else {
-        userId = generateUUID();
-      }
-      await AsyncStorage.setItem(KEYS.userId, userId);
-    }
-    return userId;
-  } catch {
-    return 'default_user';
-  }
+  const userId = await AsyncStorage.getItem(KEYS.userId);
+  if (userId) return userId;
+  throw new Error('No authenticated Wellora session. Call ensureSession() first.');
 }
 
 export async function loadProfile(): Promise<UserProfile> {
@@ -64,7 +75,7 @@ export async function loadProfile(): Promise<UserProfile> {
     targetWater,
     targetWorkoutMinutes,
   ] = await Promise.all([
-    getUserId(),
+    AsyncStorage.getItem(KEYS.userId),
     AsyncStorage.getItem(KEYS.userName),
     AsyncStorage.getItem(KEYS.userAge),
     AsyncStorage.getItem(KEYS.userWeight),
@@ -94,7 +105,7 @@ export async function loadProfile(): Promise<UserProfile> {
   }
 
   return {
-    userId,
+    userId: userId || '',
     name: name || '',
     age: age || '',
     weight: weight || '',
