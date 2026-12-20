@@ -24,7 +24,7 @@ export function ProgressRing({
 }: ProgressRingProps) {
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
-  const clampedProgress = Math.min(Math.max(progress, 0), 1);
+  const clampedProgress = Number.isFinite(progress) ? Math.min(Math.max(progress, 0), 1) : 0;
   const strokeDashoffset = circumference * (1 - clampedProgress);
 
   return (

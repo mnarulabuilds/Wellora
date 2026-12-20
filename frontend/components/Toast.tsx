@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Animated, StyleSheet, Text } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { theme } from '@/constants/theme';
@@ -17,6 +17,12 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   const translateY = useRef(new Animated.Value(20)).current;
   const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  useEffect(() => () => {
+    if (hideTimer.current) clearTimeout(hideTimer.current);
+    opacity.stopAnimation();
+    translateY.stopAnimation();
+  }, [opacity, translateY]);
+
   const showToast = useCallback(
     (msg: string, toastType: 'success' | 'error' | 'info' = 'info') => {
       setMessage(msg);
@@ -34,7 +40,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
         Animated.parallel([
           Animated.timing(opacity, { toValue: 0, duration: 250, useNativeDriver: true }),
           Animated.timing(translateY, { toValue: 20, duration: 250, useNativeDriver: true }),
-        ]).start(() => setVisible(false));
+        ]).start(({ finished }) => { if (finished) setVisible(false); });
       }, 3000);
     },
     [opacity, translateY]

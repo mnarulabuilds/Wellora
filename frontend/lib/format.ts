@@ -78,6 +78,8 @@ export function formatWeight(kg: number, system: 'metric' | 'imperial'): string 
 
 /** Parse a positive number from free text ("2,5" works too). */
 export function parsePositive(input: string): number | null {
-  const value = parseFloat(input.replace(',', '.'));
+  const decimal = input.trim().replace(',', '.');
+  if (!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(decimal)) return null;
+  const value = Number(decimal);
   return Number.isFinite(value) && value > 0 ? value : null;
 }

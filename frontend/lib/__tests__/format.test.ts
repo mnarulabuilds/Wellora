@@ -79,7 +79,9 @@ describe('number helpers', () => {
     expect(parsePositive('2,5')).toBe(2.5);
     expect(parsePositive('0')).toBeNull();
     expect(parsePositive('-3')).toBeNull();
-    expect(parsePositive('x')).toBeNull();
+    for (const input of ['x', '72kg', '2,5,1', '1e2', '0x20', 'Infinity']) {
+      expect(parsePositive(input)).toBeNull();
+    }
   });
 
   it('formats activity values with units', () => {

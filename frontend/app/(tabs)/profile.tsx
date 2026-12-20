@@ -1,3 +1,4 @@
+import { parsePositive } from '@/lib/format';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -98,9 +99,9 @@ export default function ProfileScreen() {
 
   const handleSave = async () => {
     const trimmedName = name.trim();
-    const ageNum = parseInt(age, 10);
-    const weightNum = parseFloat(weight);
-    const heightNum = parseFloat(height);
+    const ageNum = /^\d+$/.test(age.trim()) ? Number(age) : NaN;
+    const weightNum = parsePositive(weight) ?? NaN;
+    const heightNum = parsePositive(height) ?? NaN;
 
     if (!trimmedName) {
       showToast('Please enter your name.', 'error');

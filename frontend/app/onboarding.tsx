@@ -1,3 +1,4 @@
+import { parsePositive } from '@/lib/format';
 import React, { useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -42,9 +43,9 @@ export default function OnboardingScreen() {
 
   const validateStep2 = () => {
     const trimmed = name.trim();
-    const ageNum = parseInt(age, 10);
-    const weightNum = parseFloat(weight);
-    const heightNum = parseFloat(height);
+    const ageNum = /^\d+$/.test(age.trim()) ? Number(age) : NaN;
+    const weightNum = parsePositive(weight) ?? NaN;
+    const heightNum = parsePositive(height) ?? NaN;
 
     if (!trimmed) {
       showToast('Please enter your name.', 'error');
@@ -85,9 +86,9 @@ export default function OnboardingScreen() {
       const profile = {
         userId,
         name: name.trim(),
-        age,
-        weight,
-        height,
+        age: age.trim(),
+        weight: String(parsePositive(weight)),
+        height: String(parsePositive(height)),
         gender,
         activityLevel,
         dietaryPreferences,

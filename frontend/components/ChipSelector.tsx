@@ -30,6 +30,7 @@ export function ChipSelector({ options, selected, onSelect, multi = false }: Chi
             style={[styles.chip, isSelected && styles.chipSelected]}
             onPress={() => onSelect(option.value)}
             accessibilityRole="button"
+            accessibilityState={{ selected: isSelected }}
             accessibilityLabel={option.label}
             activeOpacity={0.7}
           >

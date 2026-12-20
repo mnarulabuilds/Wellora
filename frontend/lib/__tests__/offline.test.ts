@@ -46,3 +46,17 @@ describe('drainOfflineQueue', () => {
     expect(await getOfflineQueue()).toHaveLength(0);
   });
 });
+
+it('serializes concurrent writes and coalesces simultaneous replay requests', async () => {
+  const post = jest.spyOn(apiClient, 'post').mockResolvedValue({ data: {} });
+  await Promise.all([1, 2, 3].map((value) => queueOfflineAction('log_activity', { value })));
+  expect(await Promise.all([drainOfflineQueue(), drainOfflineQueue()])).toEqual([3, 3]);
+  expect(post.mock.calls.map((call) => call[1])).toEqual([{ value: 1 }, { value: 2 }, { value: 3 }]);
+});
+
+it.each([401, 429, 503])('preserves queued work on HTTP %i', async (status) => {
+  jest.spyOn(apiClient, 'post').mockRejectedValue({ isAxiosError: true, response: { status } });
+  await queueOfflineAction('log_activity', { value: 2 });
+  expect(await drainOfflineQueue()).toBe(0);
+  expect(await getOfflineQueue()).toHaveLength(1);
+});

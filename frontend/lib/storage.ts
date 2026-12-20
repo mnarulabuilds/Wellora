@@ -202,47 +202,49 @@ export async function setUnitSystem(system: UnitSystem): Promise<void> {
   await AsyncStorage.setItem(KEYS.unitSystem, system);
 }
 
-export async function queueOfflineAction(type: OfflineAction['type'], payload: Record<string, unknown>): Promise<void> {
-  try {
-    const existing = await AsyncStorage.getItem(KEYS.offlineQueue);
-    const queue: OfflineAction[] = existing ? JSON.parse(existing) : [];
-    queue.push({
-      id: generateUUID(),
-      type,
-      payload,
-      queuedAt: new Date().toISOString(),
-    });
+// AsyncStorage has no atomic read-modify-write operation. Serialize mutations
+// so a concurrent replay cannot discard a newly queued activity.
+let pending = Promise.resolve();
+function mutateQueue(operation: () => Promise<void>): Promise<void> {
+  const result = pending.then(operation);
+  pending = result.catch(() => undefined);
+  return result;
+}
+
+async function readQueue(): Promise<OfflineAction[]> {
+  const raw = await AsyncStorage.getItem(KEYS.offlineQueue);
+  const queue: unknown = raw === null ? [] : JSON.parse(raw);
+  if (!Array.isArray(queue)) throw new Error('Invalid offline queue');
+  return queue;
+}
+
+export function queueOfflineAction(type: OfflineAction['type'], payload: Record<string, unknown>): Promise<void> {
+  return mutateQueue(async () => {
+    const queue = await readQueue();
+    queue.push({ id: generateUUID(), type, payload, queuedAt: new Date().toISOString() });
     await AsyncStorage.setItem(KEYS.offlineQueue, JSON.stringify(queue));
-  } catch (err) {
-    console.error('Failed to queue offline action', err);
-  }
+  });
 }
 
 export async function getOfflineQueue(): Promise<OfflineAction[]> {
-  try {
-    const existing = await AsyncStorage.getItem(KEYS.offlineQueue);
-    return existing ? JSON.parse(existing) : [];
-  } catch {
-    return [];
-  }
+  await pending;
+  return readQueue();
 }
 
-export async function removeOfflineAction(actionId: string): Promise<void> {
-  try {
-    const queue = await getOfflineQueue();
+export function removeOfflineAction(actionId: string): Promise<void> {
+  return mutateQueue(async () => {
+    const queue = await readQueue();
     const filtered = queue.filter((a) => a.id !== actionId);
     await AsyncStorage.setItem(KEYS.offlineQueue, JSON.stringify(filtered));
-  } catch (err) {
-    console.error('Failed to remove offline action', err);
-  }
+  });
 }
 
-export async function clearOfflineQueue(): Promise<void> {
-  await AsyncStorage.removeItem(KEYS.offlineQueue);
+export function clearOfflineQueue(): Promise<void> {
+  return mutateQueue(() => AsyncStorage.removeItem(KEYS.offlineQueue));
 }
 
-export async function clearLocalData(): Promise<void> {
-  await AsyncStorage.clear();
+export function clearLocalData(): Promise<void> {
+  return mutateQueue(() => AsyncStorage.clear());
 }
 
 // Unit helpers live in ./format; re-exported here for backwards compatibility.
